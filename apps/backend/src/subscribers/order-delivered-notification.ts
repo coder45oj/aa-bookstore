@@ -46,7 +46,36 @@ export default async function orderDeliveredNotificationHandler({
     })
 
     const fulfillment = fulfillments?.[0]
-    const order = (fulfillment as any)?.order
+    let order = (fulfillment as any)?.order
+
+    if (!order || !order.email) {
+      const { data: links } = await query.graph({
+        entity: "order_fulfillment",
+        fields: ["order_id"],
+        filters: {
+          fulfillment_id: fulfillmentId,
+        } as any,
+      })
+      const orderId = (links?.[0] as any)?.order_id
+      if (orderId) {
+        const { data: orders } = await query.graph({
+          entity: "order",
+          fields: [
+            "id",
+            "display_id",
+            "email",
+            "shipping_address.*",
+            "fulfillments.*",
+            "fulfillments.items.*",
+          ],
+          filters: {
+            id: orderId,
+          },
+        })
+        order = orders?.[0]
+      }
+    }
+
     if (!order || !order.email) {
       logger.warn(
         `Could not find linked order for delivered fulfillment ${fulfillmentId}`
